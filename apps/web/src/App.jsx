@@ -5,33 +5,73 @@ import{detectCapabilities,requestCamera,requestOrientationPermission}from'./capa
 import{GameSDK,gameRegistry}from'@ar-playground/game-sdk'
 import{SpatialBrowser}from'@ar-playground/spatial-browser'
 import{QRCodeSVG}from'qrcode.react'
+import{PeerMesh}from'./realtime.js'
 const catalog=[{id:'golf',name:'Mini Golf',kind:'SPORT',desc:'Design a course, read the angles, sink the putt.',players:'1–4',icon:'⛳',tone:'mint'},{id:'arena',name:'Arena Shooter',kind:'VERSUS',desc:'Tactical arena, cover blocks, shields and rounds.',players:'2',icon:'⬡',tone:'pink'},{id:'party',name:'Party Arcade',kind:'PARTY',desc:'Hot Potato, Reflex Duel, Coin Rush and Dodge.',players:'2–8',icon:'✳',tone:'purple'},{id:'tower',name:'Tabletop Tower',kind:'PHYSICS',desc:'Pull a block and keep the structure standing.',players:'2–6',icon:'▤',tone:'orange'},{id:'territory',name:'Territory Capture',kind:'TACTICAL',desc:'Control zones and track the shifting front line.',players:'2–6',icon:'⌖',tone:'blue'}]
 const code=()=>Math.random().toString(36).slice(2,6).toUpperCase()
 export default function App(){
-const[view,setView]=useState('games'),[active,setActive]=useState('golf'),[profile,setProfile]=useState('auto'),[caps,setCaps]=useState(()=>detectCapabilities()),[room,setRoom]=useState(new URLSearchParams(location.search).get('room')||''),[joinCode,setJoinCode]=useState(''),[role,setRole]=useState('HOST'),[players,setPlayers]=useState([{id:'you',name:'You'}]),[connected,setConnected]=useState(false),[latency,setLatency]=useState(null),[serverUrl,setServerUrl]=useState(import.meta.env.VITE_SIGNAL_URL||'ws://localhost:8787'),[stream,setStream]=useState(null),[camera,setCamera]=useState(false),[motion,setMotion]=useState(false),[anchor,setAnchor]=useState('UNSET'),[audio,setAudio]=useState(true),[haptics,setHaptics]=useState(true),[hud,setHud]=useState(true),[settings,setSettings]=useState(false),[windows,setWindows]=useState([]),[browser,setBrowser]=useState(false),[state,setState]=useState({}),[round,setRound]=useState(1),[aim,setAim]=useState(45),[power,setPower]=useState(65),[toast,setToast]=useState('SYSTEM READY')
-const ws=useRef(null),sceneHost=useRef(null),video=useRef(null),sdk=useRef(new GameSDK()),spatial=useRef(new SpatialBrowser())
+const[view,setView]=useState('games'),[active,setActive]=useState('golf'),[profile,setProfile]=useState('auto'),[caps,setCaps]=useState(()=>detectCapabilities()),[room,setRoom]=useState(new URLSearchParams(location.search).get('room')||''),[joinCode,setJoinCode]=useState(''),[role,setRole]=useState('HOST'),[players,setPlayers]=useState([{id:'you',name:'You'}]),[connected,setConnected]=useState(false),[latency,setLatency]=useState(null),[serverUrl,setServerUrl]=useState(import.meta.env.VITE_SIGNAL_URL||'ws://localhost:8787'),[stream,setStream]=useState(null),[camera,setCamera]=useState(false),[motion,setMotion]=useState(false),[anchor,setAnchor]=useState('UNSET'),[audio,setAudio]=useState(true),[haptics,setHaptics]=useState(true),[hud,setHud]=useState(true),[settings,setSettings]=useState(false),[windows,setWindows]=useState([]),[browser,setBrowser]=useState(false),[state,setState]=useState({}),[round,setRound]=useState(1),[aim,setAim]=useState(45),[power,setPower]=useState(65),[toast,setToast]=useState('SYSTEM READY'),[clientId,setClientId]=useState(null),[reconnecting,setReconnecting]=useState(false)
+const ws=useRef(null),sceneHost=useRef(null),video=useRef(null),sdk=useRef(new GameSDK()),spatial=useRef(new SpatialBrowser()),mesh=useRef(null),reconnectTimer=useRef(null),reconnectAttempts=useRef(0)
 useEffect(()=>setCaps(detectCapabilities(profile)),[profile])
 useEffect(()=>{if(video.current&&stream)video.current.srcObject=stream},[stream,view,camera])
-useEffect(()=>{if(!connected)return;const timer=setInterval(()=>{if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'ping',sentAt:Date.now()}))},2500);return()=>clearInterval(timer)},[connected])
-useEffect(()=>{if(video.current&&stream)video.current.srcObject=stream},[stream,view])
-useEffect(()=>{if(!connected||!ws.current)return;const timer=setInterval(()=>{if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'ping',sentAt:Date.now()}))},4000);return()=>clearInterval(timer)},[connected])
-useEffect(()=>()=>{ws.current?.close();stream?.getTracks().forEach(t=>t.stop())},[stream])
+useEffect(()=>{if(connected&&clientId&&mesh.current)mesh.current.sync(players)},[players,connected,clientId])
+useEffect(()=>()=>{ws.current?.close();mesh.current?.close();clearTimeout(reconnectTimer.current)},[])
+useEffect(()=>()=>{stream?.getTracks().forEach(track=>track.stop())},[stream])
 useEffect(()=>{const host=sceneHost.current;if(!host)return;const scene=new THREE.Scene();scene.background=new THREE.Color(0x101a20);const camera3d=new THREE.PerspectiveCamera(55,host.clientWidth/Math.max(host.clientHeight,1),.1,100);camera3d.position.set(0,4.2,7);const renderer=new THREE.WebGLRenderer({antialias:false,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(host.clientWidth,host.clientHeight);host.replaceChildren(renderer.domElement);scene.add(new THREE.HemisphereLight(0xc4e8ff,0x18212b,2));const grid=new THREE.GridHelper(18,36,0x3cba9a,0x253443);grid.position.y=-.02;scene.add(grid);const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.62,1),new THREE.MeshStandardMaterial({color:0x66e0bd,roughness:.34,metalness:.28}));core.position.y=1;scene.add(core);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.2,.018,8,72),new THREE.MeshBasicMaterial({color:0x5ee2c0}));ring.rotation.x=Math.PI/2;scene.add(ring);const blocks=[];for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.45,.45,.45),new THREE.MeshStandardMaterial({color:i%2?0x667dff:0xf4a76a}));const a=i*Math.PI*2/7;m.position.set(Math.cos(a)*2.2,.25,Math.sin(a)*2.2);scene.add(m);blocks.push(m)}let frame;const animate=()=>{frame=requestAnimationFrame(animate);core.rotation.y+=.004;ring.rotation.z+=.0015;blocks.forEach((b,i)=>{b.rotation.y+=.003;b.position.y=.25+Math.sin(Date.now()*.001+i)*.07});renderer.render(scene,camera3d)};animate();const resize=()=>{camera3d.aspect=host.clientWidth/Math.max(host.clientHeight,1);camera3d.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight)};addEventListener('resize',resize);return()=>{cancelAnimationFrame(frame);removeEventListener('resize',resize);renderer.dispose();host.replaceChildren()}},[view,active])
 const selected=catalog.find(g=>g.id===active)||catalog[0],invite=room?location.origin+'?room='+room:''
 function notify(s){setToast(s);setTimeout(()=>setToast('SYSTEM READY'),2500)}
-function connect(codeValue,action,roleValue=action==='host'?'HOST':'CLIENT'){setRole(roleValue);try{const socket=new WebSocket(serverUrl);ws.current=socket;socket.onopen=()=>{socket.send(JSON.stringify({type:action,room:codeValue,name:'Player '+Math.floor(Math.random()*90+10)}));setConnected(true)};socket.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='welcome'){setRole(roleValue);setPlayers(d.players||[]);setRole(d.role?.toUpperCase()||'CLIENT');if(d.state)setState(d.state)}if(d.type==='players')setPlayers(d.players||[]);if(d.type==='state')setState(d.state||{});if(d.type==='proposal'){setState(d.state||{});if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'state',room,state:d.state||{},game:active}))}if(d.type==='pong')setLatency(Date.now()-d.sentAt);if(d.type==='host')notify('HOST TRANSFERRED')};socket.onclose=()=>setConnected(false);socket.onerror=()=>notify('SIGNAL SERVER UNAVAILABLE · LOCAL MODE')}catch{notify('LOCAL MODE')}}
+function connect(codeValue,action,roleValue=action==='host'?'HOST':'CLIENT'){
+setRole(roleValue)
+try{
+const socket=new WebSocket(serverUrl)
+ws.current=socket
+socket.onopen=()=>{reconnectAttempts.current=0;setReconnecting(false);socket.send(JSON.stringify({type:action,room:codeValue,name:'Player '+Math.floor(Math.random()*90+10)}));setConnected(true)}
+socket.onmessage=event=>{
+let d
+try{d=JSON.parse(event.data)}catch{return}
+if(d.type==='welcome'){
+setClientId(d.id||null)
+setPlayers(d.players||[])
+setRole(d.role?.toUpperCase()||roleValue)
+setState(d.state||{})
+if(d.game)setActive(d.game)
+mesh.current?.close()
+mesh.current=new PeerMesh({localId:d.id,signal:(target,signal)=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'rtc-signal',target,signal}))},onData:payload=>{if(payload.type==='state')setState(payload.state||{});if(payload.type==='spatial-window'&&payload.object){spatial.current.upsertWindow(payload.object);setWindows(spatial.current.list())}}})
+}
+if(d.type==='players')setPlayers(d.players||[])
+if(d.type==='state'){setState(d.state||{});if(d.game)setActive(d.game)}
+if(d.type==='proposal'){setState(d.state||{});if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'state',room,state:d.state||{},game:d.game||active}))}
+if(d.type==='rtc-signal')mesh.current?.handleSignal(d.from,d.signal).catch(()=>{})
+if(d.type==='spatial-window'&&d.object){spatial.current.upsertWindow(d.object);setWindows(spatial.current.list())}
+if(d.type==='pong')setLatency(Date.now()-d.sentAt)
+if(d.type==='host'){setRole(d.host===d.id?'HOST':'CLIENT');notify('HOST TRANSFERRED')}
+if(d.type==='error')notify(d.message||'ROOM ERROR')
+}
+socket.onclose=()=>{
+setConnected(false)
+mesh.current?.close()
+if(room&&reconnectAttempts.current<5){
+reconnectAttempts.current+=1
+setReconnecting(true)
+clearTimeout(reconnectTimer.current)
+reconnectTimer.current=setTimeout(()=>connect(codeValue,'join','CLIENT'),Math.min(1000*2**reconnectAttempts.current,10000))
+}
+}
+socket.onerror=()=>notify('SIGNAL SERVER UNAVAILABLE · LOCAL MODE')
+}catch{notify('LOCAL MODE')}
+}
 function createRoom(){const c=code();setRoom(c);setRole('HOST');setPlayers([{id:'you',name:'You'}]);connect(c,'host');notify('ROOM '+c+' CREATED')}
 function joinRoom(){const c=joinCode.trim().toUpperCase();if(!c)return notify('ENTER A ROOM CODE');setRoom(c);setRole('CLIENT');connect(c,'join')}
-function send(next){setState(next);if(ws.current?.readyState===WebSocket.OPEN){const message=role==='HOST'?{type:'state',room,state:next,game:active}:{type:'proposal',room,state:next,game:active};ws.current.send(JSON.stringify(message))}}
+function send(next){setState(next);if(role==='HOST')mesh.current?.send({type:'state',state:next,game:active});if(ws.current?.readyState===WebSocket.OPEN){const message=role==='HOST'?{type:'state',room,state:next,game:active}:{type:'proposal',room,state:next,game:active};ws.current.send(JSON.stringify(message))}}
 function launch(id=active){setActive(id);setState(sdk.current.start(id,{players,room,round}));setView('play')}
 function action(type,payload={}){send(sdk.current.dispatch(active,state,{type,...payload}));if(haptics&&navigator.vibrate)navigator.vibrate(12)}
 async function enableCamera(){try{const s=await requestCamera();setStream(s);setCamera(true);notify('CAMERA ACTIVE')}catch(e){setCamera(false);notify(e.message||'CAMERA UNAVAILABLE')}}
 async function enableMotion(){try{setMotion(Boolean(await requestOrientationPermission()));notify('MOTION PERMISSION CHECKED')}catch{notify('MOTION UNAVAILABLE')}}
 function calibrate(){setAnchor(caps.webxr?'WEBXR HIT TEST':camera?'CAMERA + MANUAL PLANE':'VIRTUAL GRID');notify('SPACE CALIBRATED')}
 function spawn(){const w=spatial.current.createWindow({url:'https://example.com'});setWindows(spatial.current.list());setBrowser(true);return w}
-function updateWindow(id,patch){spatial.current.updateWindow(id,patch);setWindows(spatial.current.list())}
+function updateWindow(id,patch){const updated=spatial.current.updateWindow(id,patch);setWindows(spatial.current.list());if(updated?.synced&&ws.current?.readyState===WebSocket.OPEN){ws.current.send(JSON.stringify({type:'spatial-window',object:updated}));mesh.current?.send({type:'spatial-window',object:updated})}}
 function navigateWindow(id,url){spatial.current.navigate(id,url);setWindows(spatial.current.list())}
 function historyWindow(id,direction){spatial.current[direction](id);setWindows(spatial.current.list())}
+function shareWindow(id){const updated=spatial.current.updateWindow(id,{synced:true});setWindows(spatial.current.list());if(updated&&ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'spatial-window',object:updated}))}
 async function copyInvite(){try{await navigator.clipboard.writeText(invite);notify('INVITE COPIED')}catch{notify('COPY NOT AVAILABLE')}}
 return <div className="shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><Aperture/></div><div><b>AR<span>PLAYGROUND</span></b><small>SPATIAL CONSOLE / 0.1</small></div></div><div className="side-label">WORKSPACE</div>{[['games','Game library',Grid2X2],['spatial','Spatial browser',Globe],['devices','Device lab',Activity]].map(([id,label,Icon])=><button className={'nav '+(view===id?'active':'')} onClick={()=>setView(id)} key={id}><Icon size={17}/>{label}</button>)}<div className="side-label session">SESSION</div><div className="room-card"><small>{room?'● ROOM ACTIVE':'○ NO ACTIVE ROOM'}</small><strong>{room||'— — — —'}</strong><small>{role} · {players.length} PLAYER{players.length===1?'':'S'}</small><button className="outline" onClick={createRoom}><Plus size={14}/> Create room</button><div className="join"><input value={joinCode} onChange={e=>setJoinCode(e.target.value)} placeholder="ROOM CODE" maxLength={8}/><button onClick={joinRoom}><ArrowRight size={15}/></button></div>{room&&<><button className="copy" onClick={copyInvite}><Copy size={13}/> Copy invite</button><div className="qr-wrap"><QRCodeSVG value={invite} size={104} bgColor="#ffffff" fgColor="#101923"/><small>SCAN TO JOIN</small></div></>}</div><div className="side-bottom"><div className="connection"><i className={connected?'on':''}/>{connected?'SIGNAL CONNECTED':'LOCAL SANDBOX'}<span>{latency??'—'}{latency!==null?'ms':''}</span></div><button className="nav" onClick={()=>setSettings(true)}><Settings2 size={17}/> Settings</button><div className="user"><div>C</div><span>PLAYER ONE<small>LOCAL OPERATOR</small></span></div></div></aside>
 <main><header className="topbar"><div>CONSOLE <span>/</span> {view.toUpperCase()}</div><div className="top-actions"><span className="pill"><i className={connected?'on':''}/>{connected?'MULTIPLAYER':'OFFLINE'}</span><button onClick={()=>setAudio(!audio)}><Volume2 size={16}/></button><button onClick={()=>setHaptics(!haptics)}><Hand size={16}/></button><button onClick={()=>setSettings(true)}><Settings2 size={16}/></button></div></header>
