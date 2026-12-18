@@ -1,0 +1,1 @@
+{"name":"ar-playground","private":true,"workspaces":["apps/web","packages/*","server"],"scripts":{"dev":"npm run dev -w @ar-playground/web","server":"npm run dev -w @ar-playground/server","build":"npm run build -w @ar-playground/web","test":"npm run test --workspaces --if-present"}}
