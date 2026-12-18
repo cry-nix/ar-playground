@@ -33,6 +33,7 @@ try{d=JSON.parse(event.data)}catch{return}
 if(d.type==='welcome'){
 setClientId(d.id||null)
 clientIdRef.current=d.id||null
+setRoom(d.code||codeValue)
 setPlayers(d.players||[])
 setRole(d.role?.toUpperCase()||roleValue)
 setState(d.state||{})
