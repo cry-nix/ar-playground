@@ -1,5 +1,7 @@
 import test from'node:test'
 import assert from'node:assert/strict'
 import{detectCapabilities}from'./capabilities.js'
-test('simulated profiles are deterministic',()=>{assert.equal(detectCapabilities('AR-full').webxr,true);const v=detectCapabilities('Virtual-room');assert.equal(v.camera,false);assert.equal(v.orientation,false);assert.equal(v.pointer,true)})
-test('automatic detection returns boolean flags',()=>{const c=detectCapabilities();for(const k of['webxr','orientation','camera','touch','pointer','secure'])assert.equal(typeof c[k],'boolean')})
+test('virtual profile disables hardware capabilities but retains pointer',()=>{const c=detectCapabilities('Virtual-room',{});assert.equal(c.webxr,false);assert.equal(c.camera,false);assert.equal(c.touch,false);assert.equal(c.pointer,true)})
+test('touch-only profile exposes touch and pointer fallback',()=>{const c=detectCapabilities('Touch-only',{});assert.equal(c.touch,true);assert.equal(c.orientation,false);assert.equal(c.webxr,false)})
+test('automatic detection handles missing browser APIs',()=>{const c=detectCapabilities('auto',{});assert.equal(c.webxr,false);assert.equal(c.camera,false);assert.equal(c.pointer,true)})
+test('automatic detection reports available secure WebXR',()=>{const env={window:{isSecureContext:true,DeviceOrientationEvent:function(){}},navigator:{xr:{},mediaDevices:{getUserMedia(){}},maxTouchPoints:2}};const c=detectCapabilities('auto',env);assert.equal(c.webxr,true);assert.equal(c.orientation,true);assert.equal(c.camera,true);assert.equal(c.touch,true)})
