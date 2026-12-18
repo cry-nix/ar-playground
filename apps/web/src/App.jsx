@@ -6,7 +6,6 @@ import{GameSDK,gameRegistry}from'@ar-playground/game-sdk'
 import{SpatialBrowser}from'@ar-playground/spatial-browser'
 import{QRCodeSVG}from'qrcode.react'
 import{PeerMesh}from'./realtime.js'
-import{PeerMesh}from'./realtime.js'
 const catalog=[{id:'golf',name:'Mini Golf',kind:'SPORT',desc:'Design a course, read the angles, sink the putt.',players:'1–4',icon:'⛳',tone:'mint'},{id:'arena',name:'Arena Shooter',kind:'VERSUS',desc:'Tactical arena, cover blocks, shields and rounds.',players:'2',icon:'⬡',tone:'pink'},{id:'party',name:'Party Arcade',kind:'PARTY',desc:'Hot Potato, Reflex Duel, Coin Rush and Dodge.',players:'2–8',icon:'✳',tone:'purple'},{id:'tower',name:'Tabletop Tower',kind:'PHYSICS',desc:'Pull a block and keep the structure standing.',players:'2–6',icon:'▤',tone:'orange'},{id:'territory',name:'Territory Capture',kind:'TACTICAL',desc:'Control zones and track the shifting front line.',players:'2–6',icon:'⌖',tone:'blue'}]
 const code=()=>Math.random().toString(36).slice(2,6).toUpperCase()
 export default function App(){
@@ -32,6 +31,7 @@ let d
 try{d=JSON.parse(event.data)}catch{return}
 if(d.type==='welcome'){
 setClientId(d.id||null)
+clientIdRef.current=d.id||null
 setPlayers(d.players||[])
 setRole(d.role?.toUpperCase()||roleValue)
 setState(d.state||{})
@@ -41,7 +41,7 @@ mesh.current=new PeerMesh({localId:d.id,signal:(target,signal)=>{if(socket.ready
 }
 if(d.type==='players')setPlayers(d.players||[])
 if(d.type==='state'){setState(d.state||{});if(d.game)setActive(d.game)}
-if(d.type==='proposal'){setState(d.state||{});if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'state',room,state:d.state||{},game:d.game||active}))}
+if(d.type==='proposal')send(d.state||{})
 if(d.type==='rtc-signal')mesh.current?.handleSignal(d.from,d.signal).catch(()=>{})
 if(d.type==='spatial-window'&&d.object){spatial.current.upsertWindow(d.object);setWindows(spatial.current.list())}
 if(d.type==='pong')setLatency(Date.now()-d.sentAt)
@@ -51,7 +51,7 @@ if(d.type==='error')notify(d.message||'ROOM ERROR')
 socket.onclose=()=>{
 setConnected(false)
 mesh.current?.close()
-if(room&&reconnectAttempts.current<5){
+if(codeValue&&reconnectAttempts.current<5){
 reconnectAttempts.current+=1
 setReconnecting(true)
 clearTimeout(reconnectTimer.current)
