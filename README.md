@@ -1,60 +1,49 @@
 # AR Playground
 
-A browser-based spatial console for multiplayer AR-inspired games, shared play spaces, hardware diagnostics, and spatial browser panels.
-
-## Monorepo
-
-- `apps/web`: React + Vite console with Three.js scene preview
-- `packages/game-sdk`: game manifests, lifecycle, reducers, and tests
-- `packages/spatial-browser`: spatial window state and URL validation
-- `server`: self-hosted Node.js WebSocket room signaling and state relay
+A console for spatial play: a React/Vite launcher, Three.js scene, pluggable game reducers, a small WebSocket room server, hardware fallbacks, and a spatial web-panel model.
 
 ## Requirements
 
-Node.js 20+, npm 10+, and a modern browser with WebGL. Camera access and WebXR on mobile require HTTPS (localhost is generally treated as secure by browsers).
+- Node.js 20 or newer and npm
+- A modern browser; mobile camera and WebXR require HTTPS (localhost is normally treated as secure for development)
+- WebGL for the 3D scene
 
 ## Local setup
 
 ```sh
 npm install
 npm run server
+npm run dev
 ```
 
-In another terminal run `npm run dev`. Set `VITE_SIGNAL_URL=ws://localhost:8787` in `apps/web/.env.local` for local signaling. Use `wss://` when deployed.
-
-## Tests and build
-
-```sh
-npm test
-npm run build
-```
-
-GitHub Actions runs tests and the Vite production build on pushes and pull requests to `main`.
+Open the Vite URL printed in the terminal. The signaling server listens on port 8787. Configure `VITE_SIGNAL_URL=ws://localhost:8787` in `apps/web/.env.local` when the server is not on localhost. For an HTTPS deployment use a secure WebSocket URL (`wss://`). Build with `npm run build`; run tests with `npm test`.
 
 ## Self-hosting
 
-Serve the Vite production output from a static host and run the signaling server as a separate Node service. Set `PORT` for the WebSocket listener. Terminate TLS at a reverse proxy and forward WebSocket upgrades. Configure the frontend with the public secure WebSocket URL. Rooms and snapshots are in memory and are lost when the server restarts. Supabase authentication and durable room persistence can be added as optional adapters; neither is required here.
+The frontend is static output from `apps/web/dist`. Host it on any static web server with HTTPS. Run `server` with Node.js behind a reverse proxy that supports WebSocket upgrades. Set `HOST` and `PORT` as needed. Room state is currently in-memory: use a persistent adapter (for example Supabase) before deploying multi-instance servers or requiring durable rooms. Do not expose a database service key in browser code.
 
-## Device fallback behavior
+## Hardware and fallback behavior
 
-The Device Lab provides simulated AR-full, Gyro-only, Touch-only, and Virtual-room profiles. Runtime detection reports WebXR, orientation, camera, touch, pointer, and secure-context support. If WebXR is absent, the Three.js scene remains available for virtual/manual interaction. Without motion sensors, use touch or pointer controls. If camera access is unavailable or denied, the virtual grid remains playable.
+The device lab includes automatic capability detection and simulated profiles: AR-full, Gyro-only, Touch-only, and Virtual-room. WebXR AR is only advertised when the browser exposes WebXR in a secure context. The scene remains a Three.js virtual-room/grid scene when AR tracking is unavailable. Camera access is requested only after a user gesture; permission denial leaves the virtual scene usable. Orientation permission is requested on demand. Touch/pointer controls remain the baseline input strategy.
 
-The WebXR check reports browser API availability; it does not guarantee that a device can start an immersive AR session. Full markerless hit-test placement requires a compatible AR runtime, permissions, and a user gesture. This console currently provides calibration states and a virtual scene, not guaranteed world-locked tracking on unsupported devices.
+A real markerless AR session still needs a browser/device implementation of WebXR hit-test and a physical-world placement workflow. The current scene is an AR-ready visual foundation, not a certified world-tracking implementation. Camera compositing is a preview fallback and does not estimate physical depth or occlusion.
 
-## Multiplayer
+## Multiplayer protocol
 
-Create or join a room code. The signaling service assigns a host, broadcasts membership, relays game state, and elects a replacement host when the current host disconnects. Joining clients receive the latest in-memory state. The included transport uses WebSockets for signaling and state relay. WebRTC data channels can be layered on for peer-to-peer transport.
+The signaling server supports room creation, join-by-code, player presence, host migration, host-authoritative state snapshots, and ping/pong latency probes. Room codes and state are held in memory and disappear when the server restarts. Clients should reconnect and request a fresh snapshot after a network interruption. For public deployment add authentication, rate limits, origin checks, room expiry, message validation, persistence, and abuse controls. The included client is a starter integration and local play remains available without a server.
 
-Before public deployment, add authenticated identities, rate limits, strict message schemas, persistence, room/player limits, and server-authoritative validation for competitive actions. The included server is a reference implementation, not hardened public matchmaking infrastructure.
+## Games and extension API
 
-## Games and plugins
-
-The shared GameSDK exposes a registration function accepting a manifest, reducer, and initial-state factory. Included state foundations cover Mini Golf, Arena Shooter, Party Arcade (Hot Potato Timer Pass, Target Reflex Duel, Coin Rush Collector, and Dodge/Wave Survival), Tabletop Tower, and Territory Capture. Game-specific physics, collision, hit validation, rich rendering, and polished game rules remain extension points.
+The GameSDK registry uses a manifest, initial-state factory, and pure reducer. Existing manifests cover Mini Golf, Arena Shooter, Party Arcade (Hot Potato Timer Pass, Target Reflex Duel, Coin Rush Collector, Dodge/Wave Survival), Tabletop Tower, and Territory Capture. Register another game with `registerGame(manifest, reducer, initialState)` from `@ar-playground/game-sdk`. The current game mechanics are state/reducer foundations; production physics, authoritative anti-cheat simulation, hit validation, and rich per-game 3D assets remain further implementation work.
 
 ## Spatial Browser limitations
 
-Spatial windows track position, rotation, scale, curvature, pinning, and local/sync metadata. Browser iframe embedding is often blocked by Content Security Policy or X-Frame-Options. This app does not bypass those restrictions. Open blocked sites in a new tab or use a site-approved embed. A same-origin proxy may serve content you own and are authorized to serve, but must not circumvent authentication, access controls, or site security.
+SpatialBrowser stores window URL, position, rotation, scale, curve, pin, history, and sync preference metadata. The UI currently exposes basic window creation and transforms. It does not render arbitrary websites as live Three.js textures yet. Many websites prohibit iframe embedding with Content-Security-Policy or X-Frame-Options. Respect those policies: open the page in a normal browser tab or use an official embed/API. Do not build an open proxy to bypass site restrictions. Browser-origin isolation and CORS also limit what can be embedded or inspected.
 
-## Security
+## Security and production checklist
 
-Use HTTPS/WSS, validate all messages server-side, authenticate users, enforce resource limits, and persist room snapshots if required. Never trust client-submitted scores, hits, or game state in a competitive deployment.
+Before production: terminate TLS, restrict WebSocket origins, authenticate players, validate and size-limit all game actions, persist room snapshots, add reconnect tokens and expiry, rate-limit room creation, add moderation/reporting, and test on target mobile browsers. Use HTTPS for camera and WebXR permissions. Keep secrets server-side.
+
+## License
+
+MIT
