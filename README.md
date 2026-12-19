@@ -60,7 +60,7 @@ A shared coordinate origin is room state, not guaranteed identical physical trac
 
 ## Multiplayer protocol
 
-Create a room or join by code or QR invite. The WebSocket service manages room membership, room snapshots, host-authoritative state, player presence, ping/pong latency probes, host migration and state recovery on reconnect. Client actions are sent to the host as proposals. Room membership is limited to eight participants and incoming messages are rate- and payload-limited.
+Create a room or join by code or QR invite. The WebSocket service manages room membership, room snapshots, host-authoritative state, player presence, ping/pong latency probes, host migration and state recovery on reconnect. Clients send bounded action proposals to the room host; the host runs the GameSDK reducer and broadcasts the resulting authoritative snapshot. Non-host clients cannot publish full game-state snapshots. Room membership is limited to eight participants and incoming messages are rate- and payload-limited. The test suite includes an end-to-end WebSocket flow for join, action relay, state synchronization, anchor authority, and host migration.
 
 The optional peer mesh uses WebRTC data channels for direct peer messages and the WebSocket server for offer/answer/ICE signaling. If direct peer connectivity fails (for example, because a network requires a TURN relay), WebSocket state relay remains available. The project currently uses a public STUN endpoint; configure a TURN service for broader production reachability.
 
