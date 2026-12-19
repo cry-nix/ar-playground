@@ -80,7 +80,7 @@ Register another game with `registerGame(manifest, reducer, initialState)` from 
 
 ## Spatial Browser
 
-Spatial windows support safe HTTP(S) URL normalization, position/rotation/scale/curve metadata, drag controls, pinning, back/forward history, reload, and optional room synchronization. The console renders website content inside a sandboxed iframe panel and also places a corresponding window panel mesh in the Three.js scene. Many sites block embedding with Content-Security-Policy or X-Frame-Options. The console does not bypass those rules; open blocked sites in a normal tab or use an official embed/API. The current web panel is a browser overlay with a spatial mesh representation, not a complete curved DOM-to-WebGL texture renderer.
+Spatial windows support safe HTTP(S) URL normalization, position/rotation/scale/curve metadata, drag controls, pinning, back/forward history, reload, and optional room synchronization. In the non-immersive spatial stage, sandboxed iframe DOM panels are placed into the Three.js world through CSS3DRenderer, with corresponding 3D backplates. During immersive WebXR presentation, the live DOM layer is hidden because CSS3DRenderer does not provide stereo WebXR composition; the spatial backplates remain visible. Website panels are flat DOM surfaces rather than curved DOM-to-WebGL textures. Many sites block embedding with Content-Security-Policy or X-Frame-Options. The console does not bypass those rules; open blocked sites in a normal tab or use an official embed/API.
 
 ## Security and limitations
 
