@@ -62,7 +62,7 @@ if(codeValue&&reconnectAttempts.current<5){
 reconnectAttempts.current+=1
 setReconnecting(true)
 clearTimeout(reconnectTimer.current)
-reconnectTimer.current=setTimeout(()=>connect(codeValue,'join','CLIENT'),Math.min(1000*2**reconnectAttempts.current,10000))
+reconnectTimer.current=setTimeout(()=>connect(codeValue,'reconnect',roleValue),Math.min(1000*2**reconnectAttempts.current,10000))
 }
 }
 socket.onerror=()=>notify('SIGNAL SERVER UNAVAILABLE · LOCAL MODE')
