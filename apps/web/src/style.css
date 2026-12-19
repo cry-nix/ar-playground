@@ -12,3 +12,5 @@
 @media(max-width:480px){.room-modal{padding:17px}.room-modal-status{gap:8px}.room-modal-status b{margin-left:0}.room-modal-join .primary{padding:10px}.room-modal-invite{align-items:flex-start}.room-modal-invite>svg{width:88px;height:88px}.topbar{padding:0 10px}.top-actions{gap:8px}}
 
 @media(max-width:480px){.topbar>div:first-child{font-size:8px}.top-actions{gap:4px}.top-actions>button{width:28px;height:28px;padding:0;justify-content:center}.top-actions .pill{font-size:0;gap:4px}.top-actions .pill small{font-size:7px}.top-actions .pill i{margin:0}}
+
+.room-modal .room-name-input{display:block;width:100%;margin:0 0 14px;padding:10px;background:#0b141c;border:1px solid #2c3f4b;border-radius:6px;color:#e5eeee;font:10px 'DM Mono',monospace}.room-modal .room-name-input:disabled{opacity:.55}
