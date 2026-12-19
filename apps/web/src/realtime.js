@@ -16,7 +16,7 @@ export class PeerMesh {
     const existing = this.peers.get(peerId)
     if (existing) return existing
     const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })
-    const entry = { pc, channel: null }
+    const entry = { pc, channel: null, pendingCandidates: [] }
     this.peers.set(peerId, entry)
     pc.onicecandidate = event => {
       if (event.candidate) this.signal(peerId, { type: 'candidate', candidate: event.candidate })
@@ -44,19 +44,33 @@ export class PeerMesh {
     this.signal(peerId, { type: 'offer', description: entry.pc.localDescription })
   }
 
+  async flushCandidates(entry) {
+    if (!entry.pc.remoteDescription) return
+    const candidates = entry.pendingCandidates.splice(0)
+    for (const candidate of candidates) {
+      try { await entry.pc.addIceCandidate(candidate) } catch {}
+    }
+  }
+
   async handleSignal(peerId, signal) {
     if (!signal?.type) return
-    const entry = this.createPeer(peerId, signal.type === 'offer' ? false : false)
+    const entry = this.createPeer(peerId, false)
     if (!entry) return
     if (signal.type === 'offer') {
       await entry.pc.setRemoteDescription(signal.description)
+      await this.flushCandidates(entry)
       const answer = await entry.pc.createAnswer()
       await entry.pc.setLocalDescription(answer)
       this.signal(peerId, { type: 'answer', description: entry.pc.localDescription })
     } else if (signal.type === 'answer') {
       await entry.pc.setRemoteDescription(signal.description)
+      await this.flushCandidates(entry)
     } else if (signal.type === 'candidate' && signal.candidate) {
-      try { await entry.pc.addIceCandidate(signal.candidate) } catch {}
+      if (!entry.pc.remoteDescription) {
+        entry.pendingCandidates.push(signal.candidate)
+      } else {
+        try { await entry.pc.addIceCandidate(signal.candidate) } catch {}
+      }
     }
   }
 
