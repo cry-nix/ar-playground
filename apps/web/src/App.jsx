@@ -162,8 +162,7 @@ const position=new THREE.Vector3()
 reticle.getWorldPosition(position)
 const origin={x:position.x,y:position.y,z:position.z}
 setCoordinateOrigin(origin)
-if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'anchor',origin}))
-mesh.current?.send({type:'anchor',origin})
+if(roleRef.current==='HOST'){if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'anchor',origin}));mesh.current?.send({type:'anchor',origin})}
 const marker=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.025,20),new THREE.MeshStandardMaterial({color:0x6be0bd}))
 marker.position.copy(position)
 sceneRef.current.add(marker)
