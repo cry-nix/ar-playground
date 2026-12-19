@@ -86,6 +86,27 @@ Spatial windows support safe HTTP(S) URL normalization, position/rotation/scale/
 
 Before a public production launch, enable an explicit origin allowlist, add identity/authentication and persistence, configure TURN, validate game actions server-side, add moderation and room expiry, and load-test expected concurrency. Never put service-role keys or private credentials in frontend environment variables. Browser-based AR remains constrained by browser support, secure-context requirements, physical-world tracking quality and cross-device alignment.
 
+## GitHub Pages deployment
+
+The repository includes a GitHub Actions Pages workflow. Every push to `main` builds the frontend and deploys `apps/web/dist` to GitHub Pages. The project-site base path is configured as `/ar-playground/`, so the expected URL is:
+
+`https://cry-nix.github.io/ar-playground/`
+
+In **Settings → Secrets and variables → Actions → Variables**, add a repository variable named `VITE_SIGNAL_URL` with the public secure WebSocket URL of your separately hosted signaling server, for example `wss://your-service.example/ws` (use the actual WebSocket path your host exposes). Then rerun the **Deploy GitHub Pages** workflow so the frontend build includes it. Without this variable the static console still loads, but online rooms are disabled until a WebSocket URL is entered in Settings. Never put passwords or private keys in a `VITE_*` variable.
+
+## End-to-end device test checklist
+
+1. Open the Pages URL on a phone over HTTPS. Confirm the console loads and the Device Lab reports camera, orientation, touch, pointer, WebXR and secure-context capabilities.
+2. Switch the simulated profile through **AR-full**, **Gyro-only**, **Touch-only** and **Virtual-room**. Confirm each profile changes the reported capabilities and the scene remains usable.
+3. Test camera permission allow and deny paths. When camera access is denied, verify the virtual grid still works. Test touch drag, pinch, two-finger pan and desktop mouse/WASD controls where available.
+4. Test the WebXR button only on a supported AR browser/device. Confirm unsupported devices stay in the camera-composite or virtual-room path rather than crashing.
+5. For multiplayer, deploy the Node server separately, configure `VITE_SIGNAL_URL`, rebuild/redeploy Pages, then open the site on two devices. Create a room on device A, scan/copy the invite, join on device B, launch a game as host, and verify both clients see the same reducer state. Test latency, disconnect/reconnect and host migration by closing the host tab.
+6. Open every game from the catalog and exercise its HUD actions: golf placement/putts, arena cover/actions/rematch, all four party modes, tower block placement/pull, and territory zone/tag actions. Confirm the other connected player receives the same state.
+7. Spawn a Spatial Browser panel, try navigation/back/forward/reload, drag/scale/rotate/pin it, and share it. Test a site that permits iframe embedding and one that blocks it; blocked sites should show the browser's normal refusal, not a bypass.
+8. Check audio/haptics toggles, room QR, player names, narrow mobile layout, refresh/reconnect and the browser console for errors.
+
+Automated checks are `npm test` and `npm run build`. They verify reducers, capability detection, room behavior and the server protocol; they do not replace real-device AR, browser-permission or two-device manual testing.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
