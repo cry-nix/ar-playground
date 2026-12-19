@@ -40,6 +40,7 @@ setPlayers(d.players||[])
 setRole(d.role?.toUpperCase()||roleValue)
 setState(d.state||{})
 if(d.anchor){setCoordinateOrigin(d.anchor);setAnchor('SHARED ROOM ORIGIN')}
+if(Array.isArray(d.objects)){d.objects.forEach(object=>spatial.current.upsertWindow(object));setWindows(spatial.current.list())}
 if(d.game)setActive(d.game)
 mesh.current?.close()
 mesh.current=new PeerMesh({localId:d.id,signal:(target,signal)=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'rtc-signal',target,signal}))},onData:payload=>{if(payload.type==='state')setState(payload.state||{});if(payload.type==='anchor'){setCoordinateOrigin(payload.origin||{x:0,y:0,z:0});setAnchor('SHARED QR / SPATIAL ORIGIN')}if(payload.type==='spatial-window'&&payload.object){spatial.current.upsertWindow(payload.object);setWindows(spatial.current.list())}}})
