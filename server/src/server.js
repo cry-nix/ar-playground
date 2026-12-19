@@ -53,7 +53,7 @@ return
 }
 if(message.type==='anchor'){
 const room=store.rooms.get(socket.room)
-if(!room||!room.players.has(socket.id))return
+if(!room||room.host!==socket.id)return send(socket,{type:'error',message:'Only the room host can update the shared anchor'})
 const origin=message.origin||{}
 if(!['x','y','z'].every(key=>Number.isFinite(Number(origin[key]))))return send(socket,{type:'error',message:'Invalid anchor origin'})
 room.anchor={x:Number(origin.x),y:Number(origin.y),z:Number(origin.z)}
