@@ -21,6 +21,7 @@ if(action.type==='shield')return{...state,players:state.players.map(p=>p.id===(a
 if(action.type==='place-cover')return event({...state,cover:[...state.cover,{id:action.id||String(state.cover.length+1),x:Number(action.x)||0,z:Number(action.z)||-1}]},action)
 if(action.type==='projectile')return event({...state,projectiles:[...state.projectiles,{id:action.id||String(state.projectiles.length+1),from:action.playerId||'you',target:action.targetId||null,kind:action.kind==='hitscan'?'hitscan':'projectile',at:action.at??null}]},action)
 if(action.type==='reload')return{...state,ammo:12}
+if(action.type==='rematch')return{...state,phase:'playing',players:state.players.map(player=>({...player,health:100,shield:50})),ammo:12,cover:[],projectiles:[],timer:180,round:(state.round||1)+1}
 if(action.type==='action')return event({...state,actions:state.actions+1},action)
 if(action.type==='dash')return event({...state,dashes:state.dashes+1},action)
 if(action.type==='tick')return{...state,timer:Math.max(0,state.timer-1),phase:state.timer<=1?'finished':state.phase}
