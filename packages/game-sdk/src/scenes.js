@@ -22,11 +22,11 @@ function makeScene(build){
     mount({scene,THREE}){
       const group=new THREE.Group()
       scene.add(group)
-      const update=state=>{
+      const update=(state,context={})=>{
         clearGroup(group)
-        build(group,THREE,state||{})
+        build(group,THREE,state||{},context||{})
       }
-      update({})
+      update({}, {})
       return{
         update,
         dispose(){
@@ -95,13 +95,13 @@ export const towerScene=makeScene((group,THREE,state)=>{
   addMesh(group,THREE,new THREE.TorusGeometry(.9,.035,8,36),state.unstable?0xff806e:0x6cdbb1,[0,.08,-1],[Math.PI/2,0,0])
 })
 
-export const territoryScene=makeScene((group,THREE,state)=>{
+export const territoryScene=makeScene((group,THREE,state,context={})=>{
   addMesh(group,THREE,new THREE.BoxGeometry(7,.1,5),0x1c3140,[0,-.11,-1])
   const zones=state.zones||{}
   const points=[['alpha',-2,-1],['beta',0,-2],['gamma',2,-1]]
   for(const [name,x,z]of points){
     const owner=zones[name]
-    const color=owner?owner==='you'?0x68e0bd:0xf276a6:0x879ba8
+    const color=owner?owner===(context.playerId||'you')?0x68e0bd:0xf276a6:0x879ba8
     addMesh(group,THREE,new THREE.CylinderGeometry(.65,.65,.035,32),owner?color:0x344958,[x,.02,z])
     addMesh(group,THREE,new THREE.TorusGeometry(.68,.045,8,32),color,[x,.08,z],[Math.PI/2,0,0])
     addMesh(group,THREE,new THREE.CylinderGeometry(.08,.08,.7,14),color,[x,.42,z])
