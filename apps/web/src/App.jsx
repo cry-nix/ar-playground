@@ -114,7 +114,6 @@ mesh.current=new PeerMesh({localId:d.id,signal:(target,signal)=>{if(socket.ready
 }
 if(d.type==='players')setPlayers(d.players||[])
 if(d.type==='state'){stateRef.current=d.state||{};setState(d.state||{});if(d.game){activeRef.current=d.game;setActive(d.game)}}
-if(d.type==='proposal')publishState(d.state||{},d.game||activeRef.current,codeValue)
 if(d.type==='action-proposal'&&roleRef.current==='HOST'&&d.action?.type){const gameId=d.game||activeRef.current;const actionData={...d.action,playerId:d.action.playerId||d.playerId};const next=sdk.current.dispatch(gameId,stateRef.current,actionData);stateRef.current=next;setState(next);mesh.current?.send({type:'state',state:next,game:gameId});if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'state',room:codeValue,state:next,game:gameId}))}
 if(d.type==='rtc-signal')mesh.current?.handleSignal(d.from,d.signal).catch(()=>{})
 if(d.type==='anchor'){setCoordinateOrigin(d.origin||{x:0,y:0,z:0});setAnchor('SHARED QR / SPATIAL ORIGIN')}
@@ -139,7 +138,6 @@ socket.onerror=()=>notify('SIGNAL SERVER UNAVAILABLE · LOCAL MODE')
 function createRoom(){const c=code();setRoom(c);setRole('HOST');setPlayers([{id:'you',name:'You'}]);connect(c,'host');notify('ROOM '+c+' CREATED')}
 function joinRoom(){const c=joinCode.trim().toUpperCase();if(!c)return notify('ENTER A ROOM CODE');setRoom(c);setRole('CLIENT');connect(c,'join')}
 function publishState(next,gameId=activeRef.current,roomCode=room){stateRef.current=next;setState(next);mesh.current?.send({type:'state',state:next,game:gameId});if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'state',room:roomCode,state:next,game:gameId}))}
-function send(next){stateRef.current=next;setState(next);if(roleRef.current==='HOST'){mesh.current?.send({type:'state',state:next,game:activeRef.current});if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'state',room,state:next,game:activeRef.current}))}else if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:'proposal',room,state:next,game:activeRef.current}))}
 function launch(id=active){if(connected&&roleRef.current!=='HOST')return notify('WAIT FOR THE ROOM HOST TO LAUNCH');activeRef.current=id;setActive(id);const initial=sdk.current.start(id,{players,room,round});stateRef.current=initial;setState(initial);setView('play');if(roleRef.current==='HOST')publishState(initial,id)}
 function action(type,payload={}){const actionData={type,...payload,playerId:payload.playerId||clientId||'you'};if(roleRef.current==='HOST'||!connected||ws.current?.readyState!==WebSocket.OPEN){const next=sdk.current.dispatch(activeRef.current,stateRef.current,actionData);publishState(next,activeRef.current)}else{ws.current.send(JSON.stringify({type:'action-proposal',room,game:activeRef.current,action:actionData}))}if(haptics&&navigator.vibrate)navigator.vibrate(12)}
 async function enableCamera(){if(profile!=='auto'&&!caps.camera)return notify('CAMERA DISABLED BY SIMULATED PROFILE');try{const s=await requestCamera();setStream(s);setCamera(true);notify('CAMERA ACTIVE')}catch(e){setCamera(false);notify(e.message||'CAMERA UNAVAILABLE')}}
