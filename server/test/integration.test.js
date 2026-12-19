@@ -42,6 +42,12 @@ const second=await clientWelcome
 await hostPresence
 assert.equal(second.role,'client')
 assert.equal(second.players.length,2)
+const anchorDenied=waitFor(client,message=>message.type==='error')
+client.send(JSON.stringify({type:'anchor',origin:{x:2,y:0,z:1}}))
+assert.match((await anchorDenied).message,/room host/)
+const sharedAnchor=waitFor(client,message=>message.type==='anchor')
+host.send(JSON.stringify({type:'anchor',origin:{x:0,y:0,z:-2}}))
+assert.deepEqual((await sharedAnchor).origin,{x:0,y:0,z:-2})
 const actionRelay=waitFor(host,message=>message.type==='action-proposal')
 client.send(JSON.stringify({type:'action-proposal',room:'PLAY42',game:'golf',action:{type:'putt',power:65}}))
 const action=await actionRelay
