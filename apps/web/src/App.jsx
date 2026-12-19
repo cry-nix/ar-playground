@@ -52,7 +52,7 @@ if(d.type==='rtc-signal')mesh.current?.handleSignal(d.from,d.signal).catch(()=>{
 if(d.type==='anchor'){setCoordinateOrigin(d.origin||{x:0,y:0,z:0});setAnchor('SHARED QR / SPATIAL ORIGIN')}
 if(d.type==='spatial-window'&&d.object){spatial.current.upsertWindow(d.object);setWindows(spatial.current.list())}
 if(d.type==='pong')setLatency(Date.now()-d.sentAt)
-if(d.type==='host'){setRole(d.host===clientIdRef.current?'HOST':'CLIENT');notify(d.host===clientIdRef.current?'YOU ARE THE NEW HOST':'HOST TRANSFERRED')}
+if(d.type==='host'){setRole(d.host===clientIdRef.current?'HOST':'CLIENT');if(d.state)setState(d.state);notify(d.host===clientIdRef.current?'YOU ARE THE NEW HOST':'HOST TRANSFERRED')}
 if(d.type==='error')notify(d.message||'ROOM ERROR')
 }
 socket.onclose=()=>{
