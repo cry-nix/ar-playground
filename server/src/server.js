@@ -37,13 +37,6 @@ send(socket,{type:'welcome',id:socket.id,role:result.player.role,...store.snapsh
 broadcast(result.room,{type:'players',players:names(result.room)},socket.id)
 return
 }
-if(message.type==='proposal'){
-const room=store.rooms.get(String(message.room||socket.room||'').toUpperCase())
-if(!room||!room.players.has(socket.id))return send(socket,{type:'error',message:'Not a room member'})
-const hostEntry=room.players.get(room.host)
-if(hostEntry)send(hostEntry.socket,{type:'proposal',state:message.state,game:message.game,playerId:socket.id})
-return
-}
 if(message.type==='action-proposal'){
 const room=store.rooms.get(socket.room)
 if(!room||!room.players.has(socket.id)||room.host===socket.id)return
