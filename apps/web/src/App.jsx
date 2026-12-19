@@ -2,11 +2,11 @@ import React,{useEffect,useMemo,useRef,useState}from'react'
 import*as THREE from'three'
 import{Activity,Aperture,ArrowLeft,ArrowRight,Camera,Check,Compass,Copy,Gamepad2,Globe,Grid2X2,Hand,Move3D,Plus,Scan,Settings2,Shield,Signal,Smartphone,Users,Volume2,X}from'lucide-react'
 import{detectCapabilities,requestCamera,requestOrientationPermission}from'./capabilities.js'
-import{GameSDK,gameRegistry}from'@ar-playground/game-sdk'
+import{GameSDK}from'@ar-playground/game-sdk'
 import{SpatialBrowser}from'@ar-playground/spatial-browser'
 import{QRCodeSVG}from'qrcode.react'
 import{PeerMesh}from'./realtime.js'
-const catalog=[{id:'golf',name:'Mini Golf',kind:'SPORT',desc:'Design a course, read the angles, sink the putt.',players:'1–4',icon:'⛳',tone:'mint'},{id:'arena',name:'Arena Shooter',kind:'VERSUS',desc:'Tactical arena, cover blocks, shields and rounds.',players:'2',icon:'⬡',tone:'pink'},{id:'party',name:'Party Arcade',kind:'PARTY',desc:'Hot Potato, Reflex Duel, Coin Rush and Dodge.',players:'2–8',icon:'✳',tone:'purple'},{id:'tower',name:'Tabletop Tower',kind:'PHYSICS',desc:'Pull a block and keep the structure standing.',players:'2–6',icon:'▤',tone:'orange'},{id:'territory',name:'Territory Capture',kind:'TACTICAL',desc:'Control zones and track the shifting front line.',players:'2–6',icon:'⌖',tone:'blue'}]
+const catalog=new GameSDK().list().map(manifest=>({...manifest,kind:manifest.category||'GAME',desc:manifest.description||'',players:manifest.players||'1–4',icon:manifest.icon||'◈',tone:manifest.tone||'mint'}))
 const code=()=>Math.random().toString(36).slice(2,6).toUpperCase()
 export default function App(){
 const[view,setView]=useState('games'),[active,setActive]=useState('golf'),[profile,setProfile]=useState('auto'),[caps,setCaps]=useState(()=>detectCapabilities()),[room,setRoom]=useState(new URLSearchParams(location.search).get('room')||''),[joinCode,setJoinCode]=useState(new URLSearchParams(location.search).get('room')||''),[role,setRole]=useState('HOST'),[players,setPlayers]=useState([{id:'you',name:'You'}]),[connected,setConnected]=useState(false),[latency,setLatency]=useState(null),[serverUrl,setServerUrl]=useState(import.meta.env.VITE_SIGNAL_URL||'ws://localhost:8787'),[stream,setStream]=useState(null),[camera,setCamera]=useState(false),[motion,setMotion]=useState(false),[anchor,setAnchor]=useState('UNSET'),[audio,setAudio]=useState(true),[haptics,setHaptics]=useState(true),[hud,setHud]=useState(true),[settings,setSettings]=useState(false),[windows,setWindows]=useState([]),[browser,setBrowser]=useState(false),[state,setState]=useState({}),[round,setRound]=useState(1),[aim,setAim]=useState(45),[power,setPower]=useState(65),[toast,setToast]=useState('SYSTEM READY'),[clientId,setClientId]=useState(null),[urlDrafts,setUrlDrafts]=useState({}),[reloadTokens,setReloadTokens]=useState({}),[dragging,setDragging]=useState(null),[coordinateOrigin,setCoordinateOrigin]=useState({x:0,y:0,z:0}),[reconnecting,setReconnecting]=useState(false)
@@ -53,7 +53,7 @@ if(d.type==='anchor'){setCoordinateOrigin(d.origin||{x:0,y:0,z:0});setAnchor('SH
 if(d.type==='spatial-window'&&d.object){spatial.current.upsertWindow(d.object);setWindows(spatial.current.list())}
 if(d.type==='pong')setLatency(Date.now()-d.sentAt)
 if(d.type==='host'){setRole(d.host===clientIdRef.current?'HOST':'CLIENT');if(d.state)setState(d.state);notify(d.host===clientIdRef.current?'YOU ARE THE NEW HOST':'HOST TRANSFERRED')}
-if(d.type==='error')notify(d.message||'ROOM ERROR')
+if(d.type==='error'){setConnected(false);notify(d.message||'ROOM ERROR');socket.close()}
 }
 socket.onclose=()=>{
 setConnected(false)
